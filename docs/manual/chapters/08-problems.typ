@@ -138,9 +138,10 @@ locked#ix[lock]: the status line shows the lock, and the password unlocks it (@l
 // beep_poll: Volume Off silences every click; Click No only the host's keys.
 - With the clicker's Volume at Off, no key clicks;#ix("key click", sub: "not heard") with Click at No, keys you
   press for the host don't (@tab-page2).
-// oec master sets the clicker only when started with --clicker.
-- Keys you press for the host click only while the controller has the clicker on. Under oec, start oec with
-  `--clicker` (@key-click).
+// term.c's poll_action: a change of clicker action toggles the clicker, and a power-on reset starts it over, so
+// the attach after a power cycle turns it on again.
+- Keys you press for the host click only while the controller has the clicker on (@key-click). If oec was
+  restarted with `--clicker` added or dropped, that turned it off: switch the display station off and on.
 
 == Settings aren't kept <settings-lost>
 

@@ -32,9 +32,15 @@ class TestChapter6(unittest.TestCase):
         self.assertIn('whatever Click says', self.text)
 
     def test_the_hosts_keys_need_the_controllers_clicker(self):
-        # beep_poll: a host keystroke needs Click Yes and term_clicker; oec sets it only with --clicker.
-        self.assertIn('only when Click is Yes and the controller has turned the clicker on', self.text)
-        self.assertIn('--clicker', self.text)
+        # beep_poll: a host keystroke needs Click Yes and term_clicker.
+        self.assertIn('only when Click is Yes and the controller has the clicker on', self.text)
+
+    def test_any_oec_turns_the_clicker_on(self):
+        # term.c's poll_action: the first clicker action after a power-on reset turns it on, whichever it is, and a
+        # change of action toggles it, as on the 3483-V (probed Nov 28). oec sends one at every attach, --clicker or not.
+        self.assertIn('each later one that differs from the one before turns it off or back on', self.text)
+        self.assertIn('started with `--clicker` or not', self.text)
+        self.assertNotIn('has turned the clicker on', self.text)
 
     def test_the_waking_key_doesnt_click(self):
         # dim_report takes the waking key out of the report before the translator counts it.

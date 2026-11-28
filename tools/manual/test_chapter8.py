@@ -52,6 +52,11 @@ class TestChapter8(unittest.TestCase):
         # beep_poll: a local keystroke clicks whatever Click says; Volume Off silences every click.
         self.assertIn("with Click at No, keys you press for the host don't", self.text)
 
+    def test_a_changed_clicker_flag_turns_the_clicker_off(self):
+        # term.c's poll_action: a change of clicker action toggles it, and a power-on reset starts it over.
+        self.assertIn('restarted with `--clicker` added or dropped', self.text)
+        self.assertNotIn('start oec with', self.text)
+
     def test_a_failed_save_means_opening_setup_again(self):
         self.assertIn('Open SetUp and close it again', self.text)
 

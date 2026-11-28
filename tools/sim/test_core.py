@@ -39,6 +39,11 @@ FEATURE_ERROR = 0x001
 UNASSIGNED_CODES = (0x00, 0x0F, 0x13, 0x17, 0x18, 0x19, 0x1B, 0x1D, 0x1E, 0x1F)  # captured Oct 13
 EMPTY = 2  # a feature address with nothing at it on the 3483-V
 
+# POLL with an action in bits 9-8, by pycoax's names.
+CLICKER_OFF = 0x105
+ALARM = 0x205
+CLICKER_ON = 0x305
+
 
 def feature_command(address, code):
     return (address << 6) | (code << 2) | 0b01
@@ -146,18 +151,74 @@ class TestPoll(CoreTest):
             self.frame(POLL_ACK)
         self.assertEqual(self.term.queued, 0)
 
-    def test_poll_actions(self):
+    def test_the_alarm_action_counts_each_alarm(self):
         self.acknowledge_power_on()
-        self.assertEqual(self.frame(0x305), TT_AR)  # clicker on
-        self.assertTrue(self.term.clicker)
-        self.assertEqual(self.frame(0x105), TT_AR)  # clicker off, oec's first POLL
-        self.assertFalse(self.term.clicker)
-        self.frame(0x205)  # alarm
-        self.frame(0x205)
+        self.assertEqual(self.frame(ALARM), TT_AR)
+        self.frame(ALARM)
         self.assertEqual(self.term.alarms, 2)
 
     def test_poll_with_an_action_still_answers_the_status(self):
-        self.assertEqual(self.frame(0x105), POWER_ON_RESET)
+        self.assertEqual(self.frame(CLICKER_OFF), POWER_ON_RESET)
+
+
+class TestClicker(CoreTest):
+    """The clicker as the 3483-V keeps it, probed by ear on Nov 28 behind a 3299:
+    a clicker action that differs from the last one toggles it, and a repeat
+    changes nothing. A power-on reset leaves it off with no action yet, so the
+    controller's first one turns it on, whichever it is."""
+
+    def setUp(self):
+        super().setUp()
+        self.acknowledge_power_on()
+
+    def test_it_is_off_from_power_on(self):
+        self.assertFalse(self.term.clicker)
+
+    def test_the_first_clicker_action_turns_it_on_whichever_it_is(self):
+        for action in (CLICKER_OFF, CLICKER_ON):
+            with self.subTest(action=hex(action)):
+                self.term.reset()
+                self.acknowledge_power_on()
+                self.assertEqual(self.frame(action), TT_AR)
+                self.assertTrue(self.term.clicker)
+
+    def test_a_repeated_action_changes_nothing(self):
+        self.frame(CLICKER_OFF)
+        self.frame(CLICKER_OFF)
+        self.assertTrue(self.term.clicker)
+        self.frame(CLICKER_ON)
+        self.frame(CLICKER_ON)
+        self.assertFalse(self.term.clicker)
+
+    def test_each_change_of_action_toggles_it(self):
+        seen = []
+        for action in (CLICKER_OFF, CLICKER_ON, CLICKER_OFF, CLICKER_ON):
+            self.frame(action)
+            seen.append(self.term.clicker)
+        self.assertEqual(seen, [True, False, True, False])
+
+    def test_the_alarm_and_a_plain_poll_are_no_clicker_action(self):
+        # After an alarm, oec's re-attach sent clicker off again and the 3483-V
+        # kept clicking (Nov 28, between the first two probes).
+        self.frame(CLICKER_OFF)
+        self.frame(ALARM)
+        self.frame(POLL)
+        self.frame(CLICKER_OFF)
+        self.assertTrue(self.term.clicker)
+
+    def test_an_action_behind_a_status_counts_too(self):
+        # The 3483-V took it in a POLL that answered Feature Error (Nov 28).
+        self.frame(read_feature_id(EMPTY))
+        self.assertEqual(self.frame(CLICKER_OFF), [FEATURE_ERROR])
+        self.assertTrue(self.term.clicker)
+
+    def test_a_power_on_reset_starts_it_over(self):
+        self.frame(CLICKER_OFF)
+        self.term.reset()
+        self.assertFalse(self.term.clicker)
+        self.acknowledge_power_on()
+        self.frame(CLICKER_OFF)  # the same action as before the reset: still a first one
+        self.assertTrue(self.term.clicker)
 
 
 class TestFraming(CoreTest):
@@ -396,7 +457,8 @@ class TestFeatureError(CoreTest):
         term.frame([READ_EXTENDED_ID])
         for address in range(2, 16):
             term.frame([read_feature_id(address)])
-        self.assertEqual(term.frame([0x105]), [FEATURE_ERROR])  # POLL, clicker off
+        self.assertEqual(term.frame([CLICKER_OFF]), [FEATURE_ERROR])
+        self.assertTrue(term.clicker)  # oec's first clicker action, whichever it sends
         self.assertEqual(term.frame([POLL_ACK]), TT_AR)
         self.assertEqual(term.frame([POLL]), TT_AR)
         # What the console's s shows of it: 12 empty addresses, the last 15.
