@@ -6,8 +6,8 @@
 // is the arithmetic for the DAC's beep generator (TI SLAS671C, 6.3.10.7) and
 // the rules for when to sound: the alarm on each new alarm POLL
 // (term_alarms), or the flash at Alarm volume Off, and a click on each of
-// SetUp's keystrokes and on the host's while Click is Yes and the POLL bits
-// have the clicker on (term_clicker), at a Click Volume other than Off
+// SetUp's keystrokes and on the host's while Click is Yes and the
+// controller's clicker is on (term_clicker), at a Click Volume other than Off
 // (#107). An alarm is never cut short by a click, and alarms never stack.
 //
 // Plain C11, like the rest of the core: the caller passes the time in
@@ -98,8 +98,8 @@ int beep_sound_db(beep_sound_t sound, const settings_t *s);
 void beep_init(beep_t *b, uint32_t alarms, uint32_t keystrokes, uint32_t local);
 
 // Often, from the loop: what to sound now. keystrokes is every keystroke,
-// local SetUp's among them (kbd_local_keystrokes); clicker is the POLL bits'
-// (term_clicker); s is the live settings.
+// local SetUp's among them (kbd_local_keystrokes); clicker is the
+// controller's (term_clicker); s is the live settings.
 // - An alarm (alarms gone up): BEEP_ALARM, or BEEP_FLASH at Alarm volume
 //   Off; swallowed while an alarm sounds or a flash shows.
 // - A click: a SetUp keystroke, or a host one while clicker is set and Click

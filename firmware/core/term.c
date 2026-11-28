@@ -158,16 +158,21 @@ static bool status_push(term_t *t, uint16_t status) {
     return true;
 }
 
+// The 3483-V doesn't take pycoax's "clicker off" (01) and "clicker on" (11)
+// as off and on (probed by ear, Nov 28): either one toggles the clicker when it
+// differs from the last clicker action, and a repeat changes nothing. Since
+// term_init there's no last one, so the controller's first turns it on. An
+// alarm or no action leaves the last one as it was.
 static void poll_action(term_t *t, unsigned action) {
     switch (action) {
-    case 1u:  // clicker off
-        t->clicker = false;
+    case 1u:
+    case 3u:
+        if (action != t->clicker_action)
+            t->clicker = !t->clicker;
+        t->clicker_action = (uint8_t)action;
         break;
     case 2u:  // alarm
         t->alarms++;
-        break;
-    case 3u:  // clicker on
-        t->clicker = true;
         break;
     default:
         break;

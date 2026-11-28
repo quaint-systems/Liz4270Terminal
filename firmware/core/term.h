@@ -65,6 +65,7 @@ typedef struct term {
     uint8_t byte;       // the first data byte, for the one-byte loads
 
     bool clicker;
+    uint8_t clicker_action;  // the last clicker action, 1 or 3; 0 for none since term_init
     uint32_t alarms;
     uint32_t unknown;
     uint16_t last_unknown;
@@ -120,7 +121,7 @@ const uint8_t *term_eab(const term_t *t);    // REGEN_SIZE bytes
 uint16_t term_ac(const term_t *t);
 uint8_t term_control(const term_t *t);
 uint8_t term_secondary(const term_t *t);
-bool term_clicker(const term_t *t);          // from the POLL action bits
+bool term_clicker(const term_t *t);          // toggled by the POLL's clicker actions (term.c)
 uint32_t term_alarms(const term_t *t);       // POLLs that sounded the alarm
 uint32_t term_unknown(const term_t *t);      // commands the core doesn't carry out
 uint16_t term_last_unknown(const term_t *t);

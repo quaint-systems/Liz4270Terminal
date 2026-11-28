@@ -71,13 +71,17 @@ station has started.
 Each key you press clicks, as on a 3483-V, by these rules:
 
 // beep_poll: click = (local_key || (host_key && clicker && Click)) && the clicker's Volume isn't Off. The lock's
-// keys count as local (setup.c). oec master sets the clicker only with --clicker (args.py), sent at each attach
-// (terminal.py), and no us104 chord gives oec's own CLICKER key.
+// keys count as local (setup.c). term.c's poll_action: the first clicker action after a power-on reset turns the
+// clicker on and each change of action toggles it, as on the 3483-V (probed Nov 28). oec master sends one at each
+// attach (terminal.py), --clicker choosing which (args.py), and no us104 chord gives oec's own CLICKER key.
 - In SetUp and at the lock, every key clicks, whatever Click says.
-- A key you press for the host clicks only when Click is Yes and the controller has turned the
-  clicker on#ix[clicker]. oec turns it on when it is started with `--clicker`, each time it attaches the
-  display station, and has no key that turns it off. A 3174 turns it on and off as its own documentation
-  describes.
+- A key you press for the host clicks only when Click is Yes and the controller has the clicker
+  on#ix[clicker]. A controller has two clicker commands, named on and off, but a 3483-V doesn't take them
+  that way, and nor does the display station: the first one after it is switched on turns the clicker on,
+  whichever it is, and each later one that differs from the one before turns it off or back on. oec sends
+  one each time it attaches the display station, started with `--clicker` or not, so the host's keys click
+  under oec, and it has no key that turns them off. A 3174 turns the clicker on and off as its own
+  documentation describes.
 // keyboard.c counts every press and every typematic repeat, keys that send nothing included.
 - A held key clicks each time it repeats, and keys that send nothing click too.
 // keys3483.c's make_break; docs/upstream-review.md, "What sounds on the 3483-V".
