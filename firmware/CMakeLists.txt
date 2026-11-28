@@ -39,7 +39,7 @@ endif()
 
 include(pico_sdk_import.cmake)
 
-project(liz4270 VERSION 0.6.0 LANGUAGES C CXX ASM)
+project(liz4270 VERSION 0.6.1 LANGUAGES C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 
