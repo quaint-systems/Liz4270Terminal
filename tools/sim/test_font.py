@@ -3,12 +3,14 @@
 
 """The firmware's font (firmware/core/font_3270.c, from bake_font.py), through the core."""
 
+import os
 import unicodedata
 import unittest
 
 import core
-from bake_font import GLYPH_FILES, read_glyphs
+from bake_font import GLYPH_FILES, codes, overlay, read_glyphs, shorten
 from display_codes import MAIN, NAMED_GLYPHS, STATUS
+from paths import ROOT
 
 BOXED = [*range(0xC0, 0xCC), 0xD7, 0xD9, *range(0xE0, 0xEC), 0xF9]
 BOXES = (0xD5, 0xDE, 0xDF, 0xFC, 0xFF)  # status symbols drawn as boxes to the full advance
@@ -300,3 +302,16 @@ class TestShortCells(unittest.TestCase):
         for code in (code_of('-'), 0xF1, 0xD8, 0xF8):  # -, the status line's commhi, its right and left arrows
             widest = max(range(10), key=lambda y: bin(nine[code][y]).count('1'))
             self.assertEqual(widest, 4, hex(code))
+
+    def test_the_short_tables_are_the_rule_and_the_glyph_files(self):
+        # font_3270.c is generated: its 14- and 10-line tables are the zone rule over its own 19-line table, with
+        # the glyph files' drawings laid over them, and its header lists the drawn codes. A glyph file edited
+        # without a rebake fails here, though the rebake needs the release (#127).
+        nine19 = self.tables[19][0]
+        with open(os.path.join(ROOT, 'firmware', 'core', 'font_3270.c'), encoding='ascii') as stream:
+            header = stream.read().split('#include')[0]
+        for height in (14, 10):
+            drawn = read_glyphs(GLYPH_FILES[height], height)
+            self.assertEqual(self.tables[height][0], overlay([shorten(rows, height) for rows in nine19], drawn, height),
+                             f'{height} lines: rebake font_3270.c (tools/sim/bake_font.py)')
+            self.assertIn(f'//   {height} lines: {codes(sorted(drawn))}\n', header, height)

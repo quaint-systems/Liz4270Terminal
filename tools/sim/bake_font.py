@@ -297,11 +297,11 @@ def read_glyphs(path, height):
 
     Lines starting // are comments, and blank lines end a block. A block is the code in hex and its character
     (STATUS's, or a named glyph's name), then height lines of 9 columns, '#' for ink and '.' for none, column 0
-    first. Trailing whitespace and CRs don't count.
+    first. Trailing whitespace, CRs and a byte-order mark don't count.
     """
     if not os.path.exists(path):
         return {}
-    with open(path, encoding='utf-8') as stream:
+    with open(path, encoding='utf-8-sig') as stream:  # a BOM, as some editors save, isn't part of line 1
         lines = [line.rstrip() for line in stream.read().splitlines()]
     (drawn, block) = ({}, None)
 

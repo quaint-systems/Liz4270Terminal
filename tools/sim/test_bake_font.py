@@ -164,6 +164,10 @@ class TestGlyphFiles(unittest.TestCase):
         text = HEADER + '\nA4 E\n' + '\n'.join(line + '  ' for line in E_10) + '\n'
         self.assertEqual(self.read(text.replace('\n', '\r\n')), {0xA4: E_10_ROWS})
 
+    def test_a_byte_order_mark_reads_the_same(self):
+        # Editors on Windows often save UTF-8 with a BOM.
+        self.assertEqual(self.read('\ufeff' + HEADER + '\na4 E\n' + '\n'.join(E_10) + '\n'), {0xA4: E_10_ROWS})
+
     def test_no_file_or_no_blocks_means_no_replacements(self):
         self.assertEqual(read_glyphs(os.path.join(tempfile.gettempdir(), 'no-such-glyphs.txt'), 10), {})
         self.assertEqual(self.read(HEADER), {})
