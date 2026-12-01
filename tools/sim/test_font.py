@@ -259,3 +259,16 @@ class TestShortCells(unittest.TestCase):
                 self.assertEqual(span(ch), x_height, (ch, height))
             for ch in TALL:
                 self.assertEqual(span(ch)[0], tall, (ch, height))
+
+    def test_10_line_middle_strokes_sit_on_line_4(self):
+        # The middle of the capitals' seven lines (1-7), as the 3483-V draws them: B E F P R's bar, and X's
+        # crossing. The rule put the bars on line 5 (CoffeeMuse's review, Dec 1, #127).
+        nine = self.tables[10][0]
+
+        def dots(ch, line):
+            return bin(nine[code_of(ch)][line]).count('1')
+
+        for ch in 'BEFPR':
+            self.assertGreaterEqual(dots(ch, 4), 4, ch)
+            self.assertLessEqual(max(dots(ch, 3), dots(ch, 5)), 2, ch)
+        self.assertEqual(nine[code_of('X')][4], 1 << 4)
