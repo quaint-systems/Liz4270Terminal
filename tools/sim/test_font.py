@@ -3,16 +3,24 @@
 
 """The firmware's font (firmware/core/font_3270.c, from bake_font.py), through the core."""
 
+import os
 import unicodedata
 import unittest
 
 import core
+from bake_font import GLYPH_FILES, codes, overlay, read_glyphs, shorten
 from display_codes import MAIN, NAMED_GLYPHS, STATUS
+from paths import ROOT
 
 BOXED = [*range(0xC0, 0xCC), 0xD7, 0xD9, *range(0xE0, 0xEC), 0xF9]
 BOXES = (0xD5, 0xDE, 0xDF, 0xFC, 0xFF)  # status symbols drawn as boxes to the full advance
 HEIGHTS = core.FONT_HEIGHTS
 MARKS = {'\u0300', '\u0301', '\u0302', '\u0303', '\u030a'}  # grave, acute, circumflex, tilde, ring
+ROUND = 'OoQCGU0'
+CAPITALS = 'ABCDEFGHIJKLMNOPRSTUVWXYZ'  # Q apart: its tail is a line lower
+X_HEIGHT = 'acemnorsuvwxz'
+TALL = 'bdhkl0123456789'
+LINES = {14: ((2, 10), (4, 10), 1), 10: ((1, 7), (3, 7), 1)}  # capitals, x-height, the tall ones' first (#127)
 
 
 def merged(rows, x):
@@ -53,6 +61,14 @@ def accented():
 
 def top(rows):
     return next(y for (y, r) in enumerate(rows) if r)
+
+
+def bottom(rows):
+    return max(y for (y, r) in enumerate(rows) if r)
+
+
+def code_of(ch):
+    return next(code for (code, c) in MAIN.items() if c == ch)
 
 
 def body(rows):
@@ -205,3 +221,99 @@ class TestShortCells(unittest.TestCase):
                     message = f'{code:#04x} {MAIN[code]} at {width} columns, {height} lines'
                     self.assertNotEqual(table[code], table[plain], message)
                     self.assertLessEqual(top(table[code]), top(body(table[plain])), message)
+
+    def test_14_lines_cut_rows_3_to_16(self):
+        # Every glyph that fits rows 3-16 at 19 lines is those rows at 14, as the 3483-V draws them (#127).
+        drawn = read_glyphs(GLYPH_FILES[14], 14)
+        nine19 = self.tables[19][0]
+        for code in range(256):
+            if code not in drawn and not any(nine19[code][:3] + nine19[code][17:]):
+                self.assertEqual(self.tables[14][0][code], nine19[code][3:17], hex(code))
+
+    def test_codes_that_differ_at_19_lines_differ_at_every_height(self):
+        for height in (14, 10):
+            for (i, width) in enumerate((9, 8)):
+                seen = {}
+                for code in range(256):
+                    other = seen.setdefault(tuple(self.tables[height][i][code]), code)
+                    self.assertEqual(self.tables[19][i][other], self.tables[19][i][code],
+                                     f'{other:#04x} and {code:#04x} at {width} columns, {height} lines')
+
+    def test_round_letters_keep_their_ends(self):
+        # Their first and last lines of ink are the 19-line glyph's, not two rows ORed into a bar (#127).
+        for height in (14, 10):
+            for ch in ROUND:
+                (rows, tall) = (self.tables[height][0][code_of(ch)], self.tables[19][0][code_of(ch)])
+                self.assertEqual((rows[top(rows)], rows[bottom(rows)]), (tall[top(tall)], tall[bottom(tall)]),
+                                 (ch, height))
+
+    def test_capitals_and_x_height_line_up(self):
+        for (height, (capitals, x_height, tall)) in LINES.items():
+            nine = self.tables[height][0]
+
+            def span(ch):
+                return (top(nine[code_of(ch)]), bottom(nine[code_of(ch)]))
+
+            for ch in CAPITALS:
+                self.assertEqual(span(ch), capitals, (ch, height))
+            self.assertEqual(span('Q'), (capitals[0], capitals[1] + 1), height)
+            for ch in X_HEIGHT:
+                self.assertEqual(span(ch), x_height, (ch, height))
+            for ch in TALL:
+                self.assertEqual(span(ch)[0], tall, (ch, height))
+
+    def test_10_line_middle_strokes_sit_on_line_4(self):
+        # The middle of the capitals' seven lines (1-7), as the 3483-V draws them: B E F H P R's bar, X's
+        # crossing, and + across its five lines (2-6). The rule put the bars on line 5 (CoffeeMuse's review,
+        # Dec 1, #127).
+        nine = self.tables[10][0]
+
+        def dots(ch, line):
+            return bin(nine[code_of(ch)][line]).count('1')
+
+        for ch in 'BEFHPR':
+            self.assertGreaterEqual(dots(ch, 4), 4, ch)
+            self.assertLessEqual(max(dots(ch, 3), dots(ch, 5)), 2, ch)
+        self.assertEqual(nine[code_of('X')][4], 1 << 4)
+        self.assertEqual(nine[code_of('+')][2:7], [1 << 4, 1 << 4, 0b11111110, 1 << 4, 1 << 4])
+
+    def test_10_line_7_3_and_c_have_no_blobs(self):
+        # CoffeeMuse's review, Dec 1 (#127): the rule ORed the first two rows of 7's and 3's diagonal into a
+        # blob under the bar, and squeezed C's left side to a point.
+        nine = self.tables[10][0]
+        for ch in '73':
+            self.assertEqual(bin(nine[code_of(ch)][2]).count('1'), 1, ch)
+        self.assertEqual(nine[code_of('C')][3:6], [0b10] * 3)
+        self.assertEqual(nine[code_of('Ç')][:8], nine[code_of('C')][:8])  # its C, over the cedilla
+
+    def test_10_line_round_digits_have_no_two_dot_shoulders(self):
+        # CoffeeMuse's review, Dec 1 (#127): the rule ORed rows of 0 2 6 8 9's curves into two-dot shoulders
+        # (.##...##.). Drawn on 8's two even loops, every run of dots is one dot, or a bar of three or more.
+        nine = self.tables[10][0]
+        for ch in '02689':
+            for (y, row) in enumerate(nine[code_of(ch)]):
+                runs = [len(run) for run in bin(row)[2:].split('0') if run]
+                self.assertNotIn(2, runs, (ch, y))
+
+    def test_10_line_dashes_and_arrows_sit_on_the_capitals_middle(self):
+        # - and the status line's commhi line and arrows are on 3270font's row 9, the capitals' middle, as + and E's
+        # bar are; the 3483-V draws its hyphen on line 4 at 43x80 (photographed Dec 1, #127). The rule put them
+        # on line 5. badcommhi's bar is there too, to meet commjag's.
+        nine = self.tables[10][0]
+        for code in (code_of('-'), 0xF1, 0xF0, 0xD8, 0xF8):  # -, commhi, badcommhi, the right and left arrows
+            widest = max(range(10), key=lambda y: bin(nine[code][y]).count('1'))
+            self.assertEqual(widest, 4, hex(code))
+        self.assertEqual(nine[0xF2][4] & 1, 1)  # commjag's bar starts at the cell's left edge on line 4
+
+    def test_the_short_tables_are_the_rule_and_the_glyph_files(self):
+        # font_3270.c is generated: its 14- and 10-line tables are the zone rule over its own 19-line table, with
+        # the glyph files' drawings laid over them, and its header lists the drawn codes. A glyph file edited
+        # without a rebake fails here, though the rebake needs the release (#127).
+        nine19 = self.tables[19][0]
+        with open(os.path.join(ROOT, 'firmware', 'core', 'font_3270.c'), encoding='ascii') as stream:
+            header = stream.read().split('#include')[0]
+        for height in (14, 10):
+            drawn = read_glyphs(GLYPH_FILES[height], height)
+            self.assertEqual(self.tables[height][0], overlay([shorten(rows, height) for rows in nine19], drawn, height),
+                             f'{height} lines: rebake font_3270.c (tools/sim/bake_font.py)')
+            self.assertIn(f'//   {height} lines: {codes(sorted(drawn))}\n', header, height)

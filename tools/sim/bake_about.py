@@ -103,6 +103,7 @@ GROUPS = (
     Group('OFL-1.1', 'SIL Open Font License 1.1', '3270font', (
         'Copyright 2011-2021 The 3270font Project Authors (https://github.com/rbanffy/3270font)',
         'Copyright 2022 The 3270font Authors (https://github.com/rbanffy/3270font)',
+        'Copyright (c) 2026, CoffeeMuse',
     )),
 )
 
