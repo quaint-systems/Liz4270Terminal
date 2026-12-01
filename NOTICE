@@ -160,6 +160,17 @@ firmware/core/font_3270.c
              This goes into the firmware binary, so a binary release carries
              the OFL text with it.
 
+tools/sim/fonts/glyphs-14.txt, tools/sim/fonts/glyphs-10.txt
+  Source:    drawn for this project over the glyphs bake_font.py's zone
+             rule makes from tools/sim/fonts/3270-Regular.ttf (above)
+  License:   SIL Open Font License 1.1, alone, as part of a Modified Version
+             of the Font Software. The license text is tools/sim/fonts/OFL.txt.
+  Copyright: the font's copyright lines, and Copyright (c) 2026, CoffeeMuse;
+             each file carries them.
+  Changes:   3270font's glyphs at 14 and 10 lines, drawn again one bit per
+             pixel where the rule draws them badly. They go into the
+             firmware binary through firmware/core/font_3270.c.
+
 firmware/src/video.c (the DVI parts)
   Source:    raspberrypi/pico-examples
              hstx/dvi_out_hstx_encoder/dvi_out_hstx_encoder.c

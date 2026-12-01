@@ -81,6 +81,9 @@ THRESHOLD = 128
 MARGIN = 2           # pixels drawn round the cell, to catch ink outside it
 TEMP_BASE = 0xF0000  # in-memory code points for NAMED_GLYPHS; never written out
 
+# Hand-drawn glyphs that replace the zone rule's at 14 and 10 lines (#127); a missing file replaces none.
+GLYPH_FILES = {height: os.path.join(HERE, 'fonts', f'glyphs-{height}.txt') for height in (14, 10)}
+
 COPYRIGHT = [
     'Copyright 2011-2021 The 3270font Project Authors (https://github.com/rbanffy/3270font)',
     'Copyright 2022 The 3270font Authors (https://github.com/rbanffy/3270font)',
@@ -283,6 +286,70 @@ def shorten(rows, height):
         zones[0][2] += 1
         zones[1][2] -= 1
         out = _zoned(rows, zones)
+    return out
+
+
+class GlyphFileError(Exception):
+    """A glyph file the bake can't read, or a drawing it won't lay over the rule's (#127)."""
+
+
+def read_glyphs(path, height):
+    """A glyph file's drawings, {display code: rows}, bit x for column x; {} if there's no file.
+
+    Lines starting // are comments, and blank lines end a block. A block is the code in hex and its character
+    (STATUS's, or a named glyph's name), then height lines of 9 columns, '#' for ink and '.' for none, column 0
+    first. Trailing whitespace and CRs don't count.
+    """
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8') as stream:
+        lines = [line.rstrip() for line in stream.read().splitlines()]
+    (drawn, block) = ({}, None)
+
+    def fail(number, reason):
+        raise GlyphFileError(f'{path}:{number}: {reason}')
+
+    def end(block):
+        (code, number, rows) = block
+        if len(rows) != height:
+            fail(number, f'{code:02x} has {len(rows)} lines, not {height}')
+        drawn[code] = rows
+
+    for (number, line) in enumerate(lines, 1):
+        if line.startswith('//'):
+            continue
+        if not line:
+            if block:
+                end(block)
+            block = None
+        elif block is None:
+            (code, _, name) = line.partition(' ')
+            if len(code) != 2 or any(c not in '0123456789abcdefABCDEF' for c in code):
+                fail(number, f'{line!r} is not a display code in hex and its character')
+            code = int(code, 16)
+            wanted = NAMED_GLYPHS.get(code, STATUS[code])
+            if name != wanted:
+                fail(number, f'{code:02x} is {wanted!r}, not {name!r}')
+            if code in drawn:
+                fail(number, f'{code:02x} is drawn twice')
+            block = (code, number, [])
+        elif len(line) != CELL_W or set(line) - {'#', '.'}:
+            fail(number, f'{line!r} is not {CELL_W} columns of # and .')
+        else:
+            block[2].append(sum(1 << x for (x, c) in enumerate(line) if c == '#'))
+    if block:
+        end(block)
+    return drawn
+
+
+def overlay(table, replacements, height):
+    """table, a short height's glyphs, with the drawn ones in place of the rule's. A code the rule draws blank
+    takes no drawing."""
+    out = [list(rows) for rows in table]
+    for (code, rows) in sorted(replacements.items()):
+        if not any(table[code]):
+            raise GlyphFileError(f'{code:02x} is blank at {height} lines, so it takes no drawing')
+        out[code] = list(rows)
     return out
 
 

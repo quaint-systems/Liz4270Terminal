@@ -3,12 +3,14 @@
 
 """The bake's rule for ink the threshold drops (bake_font.py, #57), on drawings made here."""
 
+import os
+import tempfile
 import unittest
 
 from PIL import Image
 
-from bake_font import (SCALE, ZONES_10_OVER_CAPITAL, ZONES_10_OVER_LOWER, ZONES_10_PLAIN, ZONES_14, NoRoom, pixels,
-                       shorten, zones_for)
+from bake_font import (GLYPH_FILES, SCALE, ZONES_10_OVER_CAPITAL, ZONES_10_OVER_LOWER, ZONES_10_PLAIN, ZONES_14,
+                       GlyphFileError, NoRoom, overlay, pixels, read_glyphs, shorten, zones_for)
 
 
 def drawing(*boxes):
@@ -133,3 +135,64 @@ class TestShortenRule(unittest.TestCase):
     def test_19_lines_are_as_they_are(self):
         rows = glyph((5, DOTS), *((y, STEMS) for y in range(7, 15)))
         self.assertEqual(shorten(rows, 19), rows)
+
+
+HEADER = ('// Copyright 2011-2021 The 3270font Project Authors (https://github.com/rbanffy/3270font)\n'
+          '// Copyright 2022 The 3270font Authors (https://github.com/rbanffy/3270font)\n'
+          '// Copyright (c) 2026, CoffeeMuse\n'
+          '// SPDX-License-Identifier: OFL-1.1\n')
+E_10 = ['.........', '.#######.', '.#.......', '.#.......', '.#####...', '.#.......', '.#.......', '.#######.',
+        '.........', '.........']
+E_10_ROWS = [0, 0xFE, 0x02, 0x02, 0x3E, 0x02, 0x02, 0xFE, 0, 0]
+
+
+class TestGlyphFiles(unittest.TestCase):
+    """The hand-drawn glyphs the bake lays over the zone rule's (#127)."""
+
+    def read(self, text, height=10):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'glyphs.txt')
+            with open(path, 'w', encoding='utf-8', newline='') as stream:
+                stream.write(text)
+            return read_glyphs(path, height)
+
+    def test_a_block_reads_as_rows(self):
+        self.assertEqual(self.read(HEADER + '\na4 E\n' + '\n'.join(E_10) + '\n'), {0xA4: E_10_ROWS})
+
+    def test_upper_case_crlf_and_trailing_spaces_read_the_same(self):
+        text = HEADER + '\nA4 E\n' + '\n'.join(line + '  ' for line in E_10) + '\n'
+        self.assertEqual(self.read(text.replace('\n', '\r\n')), {0xA4: E_10_ROWS})
+
+    def test_no_file_or_no_blocks_means_no_replacements(self):
+        self.assertEqual(read_glyphs(os.path.join(tempfile.gettempdir(), 'no-such-glyphs.txt'), 10), {})
+        self.assertEqual(self.read(HEADER), {})
+
+    def test_refusals(self):
+        cases = {
+            'too few lines': '\na4 E\n' + '\n'.join(E_10[:9]) + '\n',
+            'eight columns': '\na4 E\n' + '\n'.join(E_10[:9] + ['........']) + '\n',
+            'not # or .': '\na4 E\n' + '\n'.join(E_10[:9] + ['....x....']) + '\n',
+            'a code twice': ('\na4 E\n' + '\n'.join(E_10) + '\n') * 2,
+            'not a code': '\ng4 E\n' + '\n'.join(E_10) + '\n',
+            'the wrong character': '\na4 F\n' + '\n'.join(E_10) + '\n',
+        }
+        for (name, body) in cases.items():
+            with self.subTest(name), self.assertRaisesRegex(GlyphFileError, r'glyphs\.txt:\d+: '):
+                self.read(HEADER + body)
+
+    def test_overlay_replaces_the_drawn_codes_only(self):
+        table = [[0] * 10 for _ in range(256)]
+        table[0xA4] = [0, 1] + [0] * 8
+        table[0xA5] = [0, 2] + [0] * 8
+        out = overlay(table, {0xA4: E_10_ROWS}, 10)
+        self.assertEqual((out[0xA4], out[0xA5], table[0xA4]), (E_10_ROWS, [0, 2] + [0] * 8, [0, 1] + [0] * 8))
+
+    def test_overlay_refuses_a_code_the_rule_draws_blank(self):
+        with self.assertRaisesRegex(GlyphFileError, 'a4'):
+            overlay([[0] * 10 for _ in range(256)], {0xA4: E_10_ROWS}, 10)
+
+    def test_the_glyph_files_carry_the_ofl_header_and_read(self):
+        for (height, path) in GLYPH_FILES.items():
+            with open(path, encoding='utf-8') as stream:
+                self.assertEqual(stream.read()[:len(HEADER)], HEADER, path)
+            self.assertIsInstance(read_glyphs(path, height), dict)
