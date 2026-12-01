@@ -10,8 +10,8 @@ import unittest
 from PIL import Image
 
 from bake_font import (GLYPH_FILES, SCALE, ZONES_10_OVER_CAPITAL, ZONES_10_OVER_LOWER, ZONES_10_PLAIN, ZONES_14,
-                       GlyphFileError, NoRoom, overlay, pixels, read_glyphs, sheet_codes, sheet_label, shorten,
-                       zones_for)
+                       GlyphFileError, NoRoom, _squeeze, overlay, pixels, read_glyphs, sheet_codes, sheet_label,
+                       shorten, zones_for)
 
 
 def drawing(*boxes):
@@ -132,6 +132,22 @@ class TestShortenRule(unittest.TestCase):
         # Two parts apart only inside the descenders zone: no line from the capitals can help.
         with self.assertRaises(NoRoom):
             shorten(glyph((14, DOTS), (16, STEMS)), 10)
+
+    def test_the_capitals_zone_keeps_a_line_for_its_ink(self):
+        # A mark over a capital whose rows 5-6 hold a bar: the capitals zone's one line can't go to the mark, or
+        # the bar would be lost.
+        rows = glyph((0, DOTS), (2, DOTS), (4, DOTS), (5, BAR), (6, BAR), *((y, STEMS) for y in range(7, 14)))
+        with self.assertRaises(NoRoom):
+            shorten(rows, 10)
+
+    def test_a_gap_merge_goes_by_what_differs_not_by_a_rows_value(self):
+        # Every pair ORs a gap: the one-dot row takes it, not the row whose bits are the smallest number.
+        (one, two, low) = (0b100000000, 0b110000000, 0b000000011)
+        self.assertEqual(_squeeze([one, 0, two, 0, low], 4, {1, 3}, None), [one, two, 0, low])
+
+    def test_a_height_with_no_zones_is_refused(self):
+        with self.assertRaises(ValueError):
+            shorten(glyph(*((y, STEMS) for y in range(7, 15))), 12)
 
     def test_19_lines_are_as_they_are(self):
         rows = glyph((5, DOTS), *((y, STEMS) for y in range(7, 15)))

@@ -41,7 +41,7 @@ at its outer end go first, then the adjacent pair of rows that differs least is 
 tie, eight_columns's rule on its side; a blank row between ink is ORed last. At 14 lines that's the 19-line
 glyph's rows 3-16 for any glyph that fits them. A mark apart from its letter at 19 lines (a diaeresis, the
 dots on i and j, a lower case accent) stays apart: the capitals zone gives the marks zone lines until it is,
-and with none left the bake stops. Then tools/sim/fonts/glyphs-14.txt and glyphs-10.txt replace the glyphs
+and with none to spare the bake stops. Then tools/sim/fonts/glyphs-14.txt and glyphs-10.txt replace the glyphs
 drawn there by hand. A squash of the drawing itself lost the dots at 10 lines (#110's bench, Oct 12).
 
 NAMED_GLYPHS are unmapped in the font, so Pillow can't draw them by character.
@@ -218,9 +218,11 @@ ZONES_10_OVER_CAPITAL = ((0, 4, 2, 'top'), (5, 6, 1, None), (7, 13, 5, None), (1
 
 
 def zones_for(rows, height):
-    """The zones a 19-line glyph takes at a short cell's height (#127)."""
+    """The zones a 19-line glyph takes at a short cell's height (#127); ValueError for a height with none."""
     if height == 14:
         return ZONES_14
+    if height != 10:
+        raise ValueError(f'no zones for {height} lines')
     if not any(rows[0:4]):
         return ZONES_10_PLAIN
     if rows[6] or not any(rows[7:]):
@@ -244,7 +246,7 @@ def _squeeze(rows, lines, gaps, outer):
 
         def cost(i):
             ((a, gap_a), (b, gap_b)) = (rows[i], rows[i + 1])
-            return ((gap_a and b) or (gap_b and a), bin(a ^ b).count('1'), abs(i - middle), i)
+            return (bool((gap_a and b) or (gap_b and a)), bin(a ^ b).count('1'), abs(i - middle), i)
 
         i = min(range(len(rows) - 1), key=cost)
         ((a, gap_a), (b, gap_b)) = (rows[i], rows[i + 1])
@@ -273,14 +275,16 @@ def _apart(rows):
 
 def shorten(rows, height):
     """A 19-line glyph at a shorter cell's height, by zones (#110, #127). A mark apart from its letter at 19
-    lines that the zones leave touching takes lines from the capitals zone until it's apart; NoRoom when there's
-    none left."""
+    lines that the zones leave touching takes lines from the capitals zone until it's apart; NoRoom when that zone
+    has none to spare (it keeps one while it has ink, so none is lost), or in the 10-line plain layout, whose
+    marks zone is blank, so a line moved there can't help."""
     if height == CELL_H:
         return list(rows)
     zones = [list(zone) for zone in zones_for(rows, height)]
     out = _zoned(rows, zones)
     while _apart(rows) and not _apart(out):
-        if zones[1][2] == 0:
+        (first, last, lines, _) = zones[1]
+        if zones_for(rows, height) == ZONES_10_PLAIN or lines <= (1 if any(rows[first:last + 1]) else 0):
             raise NoRoom(f'no line to keep the mark apart at {height} lines')
         zones[0][2] += 1
         zones[1][2] -= 1
