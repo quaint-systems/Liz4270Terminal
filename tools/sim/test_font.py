@@ -282,10 +282,10 @@ class TestShortCells(unittest.TestCase):
         self.assertEqual(nine[code_of('C')][3:6], [0b10] * 3)
 
     def test_10_line_round_digits_have_no_two_dot_shoulders(self):
-        # CoffeeMuse's review, Dec 1 (#127): the rule ORed rows of 0 6 8 9's curves into two-dot shoulders
-        # (.##...##.). Drawn as 8's two even loops, every run of dots is one dot, or a bar of three or more.
+        # CoffeeMuse's review, Dec 1 (#127): the rule ORed rows of 0 2 6 8 9's curves into two-dot shoulders
+        # (.##...##.). Drawn on 8's two even loops, every run of dots is one dot, or a bar of three or more.
         nine = self.tables[10][0]
-        for ch in '0689':
+        for ch in '02689':
             for (y, row) in enumerate(nine[code_of(ch)]):
                 runs = [len(run) for run in bin(row)[2:].split('0') if run]
                 self.assertNotIn(2, runs, (ch, y))
