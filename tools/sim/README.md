@@ -14,7 +14,7 @@ python -m unittest discover -s tools/sim
 | Tool | Use |
 | --- | --- |
 | `keymap_doc.py` | Regenerate the keymap reference in `docs/keymaps/`. |
-| `bake_font.py` | Regenerate the embedded font from the upstream 3270font release. The script documents its inputs. |
+| `bake_font.py` | Regenerate the embedded font from the upstream 3270font release and the hand-drawn 14- and 10-line glyphs in `fonts/glyphs-14.txt` and `glyphs-10.txt`. The script documents its inputs. |
 | `subset_font.py` | Regenerate the 3270font subset used in the user guide and enclosure. |
 | `bake_about.py` | Regenerate the firmware's About pages from the license texts and credits. |
 | `about_audit.py` | Check a built firmware image with `python3 tools/sim/about_audit.py firmware/build/liz4270`. |

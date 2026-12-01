@@ -7,12 +7,18 @@ import unicodedata
 import unittest
 
 import core
+from bake_font import GLYPH_FILES, read_glyphs
 from display_codes import MAIN, NAMED_GLYPHS, STATUS
 
 BOXED = [*range(0xC0, 0xCC), 0xD7, 0xD9, *range(0xE0, 0xEC), 0xF9]
 BOXES = (0xD5, 0xDE, 0xDF, 0xFC, 0xFF)  # status symbols drawn as boxes to the full advance
 HEIGHTS = core.FONT_HEIGHTS
 MARKS = {'\u0300', '\u0301', '\u0302', '\u0303', '\u030a'}  # grave, acute, circumflex, tilde, ring
+ROUND = 'OoQCGU0'
+CAPITALS = 'ABCDEFGHIJKLMNOPRSTUVWXYZ'  # Q apart: its tail is a line lower
+X_HEIGHT = 'acemnorsuvwxz'
+TALL = 'bdhkl0123456789'
+LINES = {14: ((2, 10), (4, 10), 1), 10: ((1, 7), (3, 7), 1)}  # capitals, x-height, the tall ones' first (#127)
 
 
 def merged(rows, x):
@@ -53,6 +59,14 @@ def accented():
 
 def top(rows):
     return next(y for (y, r) in enumerate(rows) if r)
+
+
+def bottom(rows):
+    return max(y for (y, r) in enumerate(rows) if r)
+
+
+def code_of(ch):
+    return next(code for (code, c) in MAIN.items() if c == ch)
 
 
 def body(rows):
@@ -205,3 +219,43 @@ class TestShortCells(unittest.TestCase):
                     message = f'{code:#04x} {MAIN[code]} at {width} columns, {height} lines'
                     self.assertNotEqual(table[code], table[plain], message)
                     self.assertLessEqual(top(table[code]), top(body(table[plain])), message)
+
+    def test_14_lines_cut_rows_3_to_16(self):
+        # Every glyph that fits rows 3-16 at 19 lines is those rows at 14, as the 3483-V draws them (#127).
+        drawn = read_glyphs(GLYPH_FILES[14], 14)
+        nine19 = self.tables[19][0]
+        for code in range(256):
+            if code not in drawn and not any(nine19[code][:3] + nine19[code][17:]):
+                self.assertEqual(self.tables[14][0][code], nine19[code][3:17], hex(code))
+
+    def test_codes_that_differ_at_19_lines_differ_at_every_height(self):
+        for height in (14, 10):
+            for (i, width) in enumerate((9, 8)):
+                seen = {}
+                for code in range(256):
+                    other = seen.setdefault(tuple(self.tables[height][i][code]), code)
+                    self.assertEqual(self.tables[19][i][other], self.tables[19][i][code],
+                                     f'{other:#04x} and {code:#04x} at {width} columns, {height} lines')
+
+    def test_round_letters_keep_their_ends(self):
+        # Their first and last lines of ink are the 19-line glyph's, not two rows ORed into a bar (#127).
+        for height in (14, 10):
+            for ch in ROUND:
+                (rows, tall) = (self.tables[height][0][code_of(ch)], self.tables[19][0][code_of(ch)])
+                self.assertEqual((rows[top(rows)], rows[bottom(rows)]), (tall[top(tall)], tall[bottom(tall)]),
+                                 (ch, height))
+
+    def test_capitals_and_x_height_line_up(self):
+        for (height, (capitals, x_height, tall)) in LINES.items():
+            nine = self.tables[height][0]
+
+            def span(ch):
+                return (top(nine[code_of(ch)]), bottom(nine[code_of(ch)]))
+
+            for ch in CAPITALS:
+                self.assertEqual(span(ch), capitals, (ch, height))
+            self.assertEqual(span('Q'), (capitals[0], capitals[1] + 1), height)
+            for ch in X_HEIGHT:
+                self.assertEqual(span(ch), x_height, (ch, height))
+            for ch in TALL:
+                self.assertEqual(span(ch)[0], tall, (ch, height))
