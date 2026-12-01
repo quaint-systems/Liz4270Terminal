@@ -284,6 +284,7 @@ class TestShortCells(unittest.TestCase):
         for ch in '73':
             self.assertEqual(bin(nine[code_of(ch)][2]).count('1'), 1, ch)
         self.assertEqual(nine[code_of('C')][3:6], [0b10] * 3)
+        self.assertEqual(nine[code_of('Ç')][:8], nine[code_of('C')][:8])  # its C, over the cedilla
 
     def test_10_line_round_digits_have_no_two_dot_shoulders(self):
         # CoffeeMuse's review, Dec 1 (#127): the rule ORed rows of 0 2 6 8 9's curves into two-dot shoulders
@@ -297,11 +298,12 @@ class TestShortCells(unittest.TestCase):
     def test_10_line_dashes_and_arrows_sit_on_the_capitals_middle(self):
         # - and the status line's commhi line and arrows are on 3270font's row 9, the capitals' middle, as + and E's
         # bar are; the 3483-V draws its hyphen on line 4 at 43x80 (photographed Dec 1, #127). The rule put them
-        # on line 5.
+        # on line 5. badcommhi's bar is there too, to meet commjag's.
         nine = self.tables[10][0]
-        for code in (code_of('-'), 0xF1, 0xD8, 0xF8):  # -, the status line's commhi, its right and left arrows
+        for code in (code_of('-'), 0xF1, 0xF0, 0xD8, 0xF8):  # -, commhi, badcommhi, the right and left arrows
             widest = max(range(10), key=lambda y: bin(nine[code][y]).count('1'))
             self.assertEqual(widest, 4, hex(code))
+        self.assertEqual(nine[0xF2][4] & 1, 1)  # commjag's bar starts at the cell's left edge on line 4
 
     def test_the_short_tables_are_the_rule_and_the_glyph_files(self):
         # font_3270.c is generated: its 14- and 10-line tables are the zone rule over its own 19-line table, with
