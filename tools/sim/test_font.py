@@ -272,3 +272,20 @@ class TestShortCells(unittest.TestCase):
             self.assertGreaterEqual(dots(ch, 4), 4, ch)
             self.assertLessEqual(max(dots(ch, 3), dots(ch, 5)), 2, ch)
         self.assertEqual(nine[code_of('X')][4], 1 << 4)
+
+    def test_10_line_7_3_and_c_have_no_blobs(self):
+        # CoffeeMuse's review, Dec 1 (#127): the rule ORed the first two rows of 7's and 3's diagonal into a
+        # blob under the bar, and squeezed C's left side to a point.
+        nine = self.tables[10][0]
+        for ch in '73':
+            self.assertEqual(bin(nine[code_of(ch)][2]).count('1'), 1, ch)
+        self.assertEqual(nine[code_of('C')][3:6], [0b10] * 3)
+
+    def test_10_line_round_digits_have_no_two_dot_shoulders(self):
+        # CoffeeMuse's review, Dec 1 (#127): the rule ORed rows of 0 6 8 9's curves into two-dot shoulders
+        # (.##...##.). Drawn as 8's two even loops, every run of dots is one dot, or a bar of three or more.
+        nine = self.tables[10][0]
+        for ch in '0689':
+            for (y, row) in enumerate(nine[code_of(ch)]):
+                runs = [len(run) for run in bin(row)[2:].split('0') if run]
+                self.assertNotIn(2, runs, (ch, y))
