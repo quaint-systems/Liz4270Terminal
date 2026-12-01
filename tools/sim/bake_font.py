@@ -201,48 +201,89 @@ class NoRoom(Exception):
     """A mark apart from its letter at 19 lines that a short cell has no line to keep apart (#110)."""
 
 
-def baseline(height):
-    """The line a cell of this height sets its baseline on: 14 of 19, 10 of 14, 7 of 10 (#110)."""
-    return BASELINE * height // CELL_H
+# Each zone: the 19-line rows (first, last) it takes, the lines it makes of them, and which end of it is outer,
+# where blank rows go first: rows 0-4 for marks, 5-6 the capitals above the x-height, 7-13 the x-height and
+# 14-18 the descenders (#127).
+ZONES_14 = ((0, 4, 2, 'top'), (5, 6, 2, None), (7, 13, 7, None), (14, 18, 3, 'bottom'))
+# At 10 lines, by where the glyph's ink starts. Nothing above row 4: row 4 joins the capitals, so ascenders and
+# digits stand at capital height, and line 0, always blank here, makes the capitals' top an outer end.
+ZONES_10_PLAIN = ((0, 3, 1, 'top'), (4, 6, 2, 'top'), (7, 13, 5, None), (14, 18, 2, 'bottom'))
+# A mark over lower case: one line for it, then the capitals' two for the rest of it and the blank below.
+ZONES_10_OVER_LOWER = ((0, 4, 1, 'top'), (5, 6, 2, None), (7, 13, 5, None), (14, 18, 2, 'bottom'))
+# A mark over a capital, or alone: two lines for it, so tilde, circumflex, macron and caron stay apart, and
+# the capital a line shorter.
+ZONES_10_OVER_CAPITAL = ((0, 4, 2, 'top'), (5, 6, 1, None), (7, 13, 5, None), (14, 18, 2, 'bottom'))
 
 
-def merged_rows(rows, height):
-    """rows, 19 lines, merged to height: line k ORs the rows whose centres fall in its band, the 19 lines
-    squashed about the baseline with OFFSET's 0.7 (#110)."""
-    (dy, step) = (OFFSET[1], CELL_H / height)
+def zones_for(rows, height):
+    """The zones a 19-line glyph takes at a short cell's height (#127)."""
+    if height == 14:
+        return ZONES_14
+    if not any(rows[0:4]):
+        return ZONES_10_PLAIN
+    if rows[6] or not any(rows[7:]):
+        return ZONES_10_OVER_CAPITAL
+    return ZONES_10_OVER_LOWER
+
+
+def _squeeze(rows, lines, gaps, outer):
+    """A zone's rows taken to lines: blank rows at its outer end first, then the adjacent pair that differs
+    least ORed, nearest the middle on a tie, then the upper pair. A row in gaps (blank, with ink above and below
+    it in the glyph) is ORed into one with ink last."""
+    rows = [(r, i in gaps) for (i, r) in enumerate(rows)]
+    if lines == 0:
+        return []
+    while len(rows) > lines and outer == 'top' and not rows[0][0]:
+        rows.pop(0)
+    while len(rows) > lines and outer == 'bottom' and not rows[-1][0]:
+        rows.pop()
+    while len(rows) > lines:
+        middle = (len(rows) - 2) / 2
+
+        def cost(i):
+            ((a, gap_a), (b, gap_b)) = (rows[i], rows[i + 1])
+            return ((gap_a and b) or (gap_b and a), bin(a ^ b).count('1'), abs(i - middle), i)
+
+        i = min(range(len(rows) - 1), key=cost)
+        ((a, gap_a), (b, gap_b)) = (rows[i], rows[i + 1])
+        rows[i:i + 2] = [(a | b, (gap_a or gap_b) and not (a | b))]
+    return [r for (r, _) in rows]
+
+
+def _zoned(rows, zones):
+    """The glyph taken zone by zone, top to bottom."""
+    lit = [y for (y, r) in enumerate(rows) if r]
+    gaps = {y for y in range(CELL_H) if not rows[y] and lit and lit[0] < y < lit[-1]}
     out = []
-    for k in range(height):
-        lo = BASELINE + dy + (k - baseline(height) - dy) * step
-        line = 0
-        for y in range(CELL_H):
-            if lo <= y + 0.5 < lo + step:
-                line |= rows[y]
-        out.append(line)
+    for (first, last, lines, outer) in zones:
+        out += _squeeze(rows[first:last + 1], lines, {y - first for y in gaps if first <= y <= last}, outer)
     return out
 
 
+def _apart(rows):
+    """Whether the glyph's first ink is followed by a blank line and then more ink."""
+    first = next((y for (y, r) in enumerate(rows) if r), None)
+    if first is None:
+        return False
+    gap = next((y for y in range(first, len(rows)) if not rows[y]), len(rows))
+    return any(rows[gap:])
+
+
 def shorten(rows, height):
-    """A 19-line glyph at a shorter cell's height (#110): merged, with a mark that's apart from its letter at
-    19 lines (above a blank row, with ink below it) moved up to keep a blank line between them. NoRoom if it
-    can't be."""
+    """A 19-line glyph at a shorter cell's height, by zones (#110, #127). A mark apart from its letter at 19
+    lines that the zones leave touching takes lines from the capitals zone until it's apart; NoRoom when there's
+    none left."""
     if height == CELL_H:
         return list(rows)
-    lit = [y for (y, r) in enumerate(rows) if r]
-    if not lit:
-        return [0] * height
-    gap = next((y for y in range(lit[0], CELL_H) if not rows[y]), CELL_H)
-    if not any(rows[gap:]):
-        return merged_rows(rows, height)
-    mark = merged_rows([r if y < gap else 0 for (y, r) in enumerate(rows)], height)
-    body = merged_rows([r if y >= gap else 0 for (y, r) in enumerate(rows)], height)
-    mark_top = next(y for (y, r) in enumerate(mark) if r)
-    mark_bottom = max(y for (y, r) in enumerate(mark) if r)
-    body_top = next(y for (y, r) in enumerate(body) if r)
-    shift = max(0, mark_bottom - (body_top - 2))
-    if shift > mark_top:
-        raise NoRoom(f'no line above the mark at {height} lines')
-    mark = mark[shift:] + [0] * shift
-    return [m | b for (m, b) in zip(mark, body)]
+    zones = [list(zone) for zone in zones_for(rows, height)]
+    out = _zoned(rows, zones)
+    while _apart(rows) and not _apart(out):
+        if zones[1][2] == 0:
+            raise NoRoom(f'no line to keep the mark apart at {height} lines')
+        zones[0][2] += 1
+        zones[1][2] -= 1
+        out = _zoned(rows, zones)
+    return out
 
 
 def ink(rows):

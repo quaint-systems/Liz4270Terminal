@@ -7,7 +7,8 @@ import unittest
 
 from PIL import Image
 
-from bake_font import SCALE, NoRoom, baseline, pixels, shorten
+from bake_font import (SCALE, ZONES_10_OVER_CAPITAL, ZONES_10_OVER_LOWER, ZONES_10_PLAIN, ZONES_14, NoRoom, pixels,
+                       shorten, zones_for)
 
 
 def drawing(*boxes):
@@ -61,51 +62,73 @@ def glyph(*rows):
 
 DOTS = 0b100100     # two dots, columns 2 and 5
 STEMS = 0b1000010   # two stems, columns 1 and 6
+BAR = 0b11111110    # columns 1-7
 
 
 class TestShortenRule(unittest.TestCase):
-    """Model 3's and Model 4's cells from the 19-line glyphs (#110): each short line ORs the 19-line rows whose
-    centres fall in its band, the 19 lines squashed about the baseline, and a mark apart from its letter at 19
-    lines stays apart."""
+    """Model 3's and Model 4's cells from the 19-line glyphs (#110, #127): zones that keep capitals, x-height and
+    baseline on the same lines in every glyph; inside a zone, blank rows at its outer end go first, then the
+    adjacent rows most alike are ORed; a mark apart from its letter at 19 lines stays apart."""
 
-    def test_baselines(self):
-        # The line each height sets its baseline on, the 19-line cell's 14 scaled down.
-        self.assertEqual([baseline(h) for h in (19, 14, 10)], [14, 10, 7])
+    def test_the_zones(self):
+        self.assertEqual(ZONES_14, ((0, 4, 2, 'top'), (5, 6, 2, None), (7, 13, 7, None), (14, 18, 3, 'bottom')))
+        self.assertEqual(ZONES_10_PLAIN, ((0, 3, 1, 'top'), (4, 6, 2, 'top'), (7, 13, 5, None), (14, 18, 2, 'bottom')))
+        self.assertEqual(ZONES_10_OVER_LOWER, ((0, 4, 1, 'top'), (5, 6, 2, None), (7, 13, 5, None), (14, 18, 2, 'bottom')))
+        self.assertEqual(ZONES_10_OVER_CAPITAL, ((0, 4, 2, 'top'), (5, 6, 1, None), (7, 13, 5, None), (14, 18, 2, 'bottom')))
 
-    def test_the_letters_last_row_lands_on_the_baseline_line(self):
-        # Row 14, the 19-line letters' last, is line 7 of 10 and line 10 of 14.
-        self.assertEqual(shorten(glyph((14, 2)), 10), [0] * 7 + [2] + [0] * 2)
-        self.assertEqual(shorten(glyph((14, 2)), 14), [0] * 10 + [2] + [0] * 3)
+    def test_14_lines_cut_rows_3_to_16(self):
+        rows = glyph(*((y, 1 << (y % 9)) for y in range(3, 17)))
+        self.assertEqual(shorten(rows, 14), rows[3:17])
 
-    def test_no_row_is_lost(self):
-        # Every 19-line row falls in some line's band: OR loses nothing.
-        for height in (14, 10):
-            for y in range(19):
-                self.assertTrue(any(shorten(glyph((y, 1)), height)), (height, y))
+    def test_10_lines_ink_from_row_4_stands_on_line_1(self):
+        rows = glyph(*((y, STEMS) for y in range(4, 15)))
+        self.assertEqual(zones_for(rows, 10), ZONES_10_PLAIN)
+        self.assertEqual(shorten(rows, 10)[:2], [0, STEMS])
 
-    def test_rows_that_share_a_line_are_ored(self):
-        self.assertEqual(shorten(glyph((8, 0b0011), (9, 0b1100)), 10)[4], 0b1111)
+    def test_10_lines_a_capital_from_row_5_stands_on_line_1(self):
+        # An E: without the capitals zone's outer top, its row 5 ORs into row 6 and it starts on line 2.
+        rows = glyph((5, BAR), *((y, 0b10) for y in range(6, 13)), (13, BAR))
+        self.assertEqual(shorten(rows, 10), [0, BAR, 0b10, 0b10, 0b10, 0b10, 0b10, BAR, 0, 0])
 
-    def test_a_separate_mark_moves_up_to_keep_a_blank_line(self):
-        # Dots at row 5, a blank row, the letter from row 7: at 10 lines the dots would touch it.
-        rows = shorten(glyph((5, DOTS), *((y, STEMS) for y in range(7, 15))), 10)
-        first = rows.index(DOTS)
-        self.assertEqual((rows[first + 1], rows[first + 2]), (0, STEMS))
+    def test_10_lines_a_mark_over_a_capital_keeps_two_lines(self):
+        rows = glyph((3, 0b0010100), (4, 0b0101010), *((y, STEMS) for y in range(5, 15)))
+        self.assertEqual(zones_for(rows, 10), ZONES_10_OVER_CAPITAL)
+        self.assertEqual(shorten(rows, 10)[:2], [0b0010100, 0b0101010])
 
-    def test_a_mark_already_apart_stays(self):
-        # Dots at row 1, the letter from row 7: at 10 lines, line 0 and line 3, two blank lines between.
-        self.assertEqual(shorten(glyph((1, DOTS), *((y, STEMS) for y in range(7, 15))), 10),
-                         [DOTS, 0, 0] + [STEMS] * 5 + [0, 0])
+    def test_10_lines_a_mark_alone_takes_the_capitals_layout(self):
+        self.assertEqual(zones_for(glyph((2, BAR), (3, BAR)), 10), ZONES_10_OVER_CAPITAL)
 
-    def test_a_touching_mark_isnt_moved(self):
-        # An accent on the letter, with no blank row between them at 19 lines, is merged as it is.
-        accent = glyph((4, 0b10000), (5, 0b10000), *((y, STEMS) for y in range(6, 15)))
-        self.assertEqual(shorten(accent, 10)[1:4], [0, 0b10000, STEMS])
+    def test_10_lines_a_mark_over_lower_case_gets_one_line(self):
+        rows = glyph((3, 0b0001000), *((y, STEMS) for y in range(7, 15)))
+        self.assertEqual(zones_for(rows, 10), ZONES_10_OVER_LOWER)
+        self.assertEqual(shorten(rows, 10)[:4], [0b0001000, 0, 0, STEMS])
+
+    def test_identical_rows_merge_before_a_curves(self):
+        # An o's rows 7-13 to 5 lines: two of its three identical sides go; its curves stay.
+        rows = glyph((7, 0b0011100), (8, 0b0100010), (9, 0b1000001), (10, 0b1000001), (11, 0b1000001),
+                     (12, 0b0100010), (13, 0b0011100))
+        self.assertEqual(shorten(rows, 10)[3:8], [0b0011100, 0b0100010, 0b1000001, 0b0100010, 0b0011100])
+
+    def test_blank_rows_at_a_zones_outer_end_go_first(self):
+        # A descender on rows 14-15: its rows become lines 8 and 9 as they are, not ORed.
+        rows = glyph(*((y, STEMS) for y in range(7, 14)), (14, 0b0000110), (15, 0b0000010))
+        self.assertEqual(shorten(rows, 10)[8:], [0b0000110, 0b0000010])
+
+    def test_a_gap_row_isnt_spent_while_another_pair_will_do(self):
+        # Row 8, blank between ink, differs from row 7 by one pixel, the least of any pair; ORing them would
+        # join the dot to what's below it.
+        rows = glyph((7, 1), (9, 0b111111110), (10, 1), (11, 0b111111110), (12, 1), (13, 0b111111110))
+        self.assertEqual(shorten(rows, 10)[3:5], [1, 0])
+
+    def test_a_mark_that_touches_takes_a_line_from_the_capitals(self):
+        # Dots on row 0 over a blank row: two mark lines can't keep them apart at 14 lines, three can.
+        rows = glyph((0, DOTS), *((y, STEMS) for y in range(2, 15)))
+        self.assertEqual(shorten(rows, 14)[:3], [DOTS, 0, STEMS])
 
     def test_a_mark_with_no_room_stops_the_bake(self):
-        # Dots on row 0 right above the letter: no line above them to move to.
+        # Two parts apart only inside the descenders zone: no line from the capitals can help.
         with self.assertRaises(NoRoom):
-            shorten(glyph((0, DOTS), *((y, STEMS) for y in range(2, 15))), 10)
+            shorten(glyph((14, DOTS), (16, STEMS)), 10)
 
     def test_19_lines_are_as_they_are(self):
         rows = glyph((5, DOTS), *((y, STEMS) for y in range(7, 15)))
