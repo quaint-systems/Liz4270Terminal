@@ -86,6 +86,7 @@ GLYPH_FILES = {height: os.path.join(HERE, 'fonts', f'glyphs-{height}.txt') for h
 COPYRIGHT = [
     'Copyright 2011-2021 The 3270font Project Authors (https://github.com/rbanffy/3270font)',
     'Copyright 2022 The 3270font Authors (https://github.com/rbanffy/3270font)',
+    'Copyright (c) 2026, CoffeeMuse',  # the glyphs drawn in GLYPH_FILES (NOTICE)
 ]
 
 

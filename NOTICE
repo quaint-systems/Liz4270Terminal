@@ -150,9 +150,9 @@ firmware/core/font_3270.c
              glyphs-10.txt (below)
   License:   SIL Open Font License 1.1, alone, as a Modified Version of the
              Font Software. The license text is tools/sim/fonts/OFL.txt.
-  Copyright: as for tools/sim/fonts/3270-Regular.ttf; the file carries the
-             font's copyright lines. And, for the glyphs from those files,
-             Copyright (c) 2026, CoffeeMuse.
+  Copyright: as for tools/sim/fonts/3270-Regular.ttf, and, for the glyphs
+             from those files, Copyright (c) 2026, CoffeeMuse; the file
+             carries them all.
   Changes:   the glyphs the display codes draw (tools/sim/display_codes.py),
              including the unmapped status-line symbols named in
              NAMED_GLYPHS, drawn at 16 px in a 9 x 19 cell and thresholded to
