@@ -10,7 +10,8 @@ import unittest
 from PIL import Image
 
 from bake_font import (GLYPH_FILES, SCALE, ZONES_10_OVER_CAPITAL, ZONES_10_OVER_LOWER, ZONES_10_PLAIN, ZONES_14,
-                       GlyphFileError, NoRoom, overlay, pixels, read_glyphs, shorten, zones_for)
+                       GlyphFileError, NoRoom, overlay, pixels, read_glyphs, sheet_codes, sheet_label, shorten,
+                       zones_for)
 
 
 def drawing(*boxes):
@@ -196,3 +197,17 @@ class TestGlyphFiles(unittest.TestCase):
             with open(path, encoding='utf-8') as stream:
                 self.assertEqual(stream.read()[:len(HEADER)], HEADER, path)
             self.assertIsInstance(read_glyphs(path, height), dict)
+
+
+class TestSheet(unittest.TestCase):
+    """The sheet the review reads (#127): every glyph with ink, the hand-drawn ones marked."""
+
+    def test_the_sheet_shows_every_glyph_with_ink(self):
+        table = [[0] * 19 for _ in range(256)]
+        (table[0x00][5], table[0xA4][9]) = (1, 1)
+        self.assertEqual(sheet_codes(table), [0x00, 0xA4])
+
+    def test_a_drawn_glyph_is_labelled_with_its_heights(self):
+        self.assertEqual(sheet_label(0xA4, 'U+0045', {14: [], 10: [0xA4]}), 'A4 U+0045 drawn at 10')
+        self.assertEqual(sheet_label(0xA4, 'U+0045', {14: [0xA4], 10: [0xA4]}), 'A4 U+0045 drawn at 14, 10')
+        self.assertEqual(sheet_label(0xA4, 'U+0045', {14: [], 10: []}), 'A4 U+0045')

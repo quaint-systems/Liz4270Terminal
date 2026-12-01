@@ -51,8 +51,8 @@ private use area, where the logos under other terms live.
 
 font_3270.c is a Modified Version of the Font Software, under the SIL Open Font
 License 1.1 alone (NOTICE). The same inputs give the same bytes. --sheet draws
-every named glyph, and every glyph that kept a blob, at both widths, enlarged,
-to check by eye.
+every glyph with ink, at each height and both widths, enlarged, the hand-drawn
+ones marked, to check by eye.
 """
 
 import argparse
@@ -60,12 +60,11 @@ import io
 import os
 import sys
 import textwrap
-import unicodedata
 import zipfile
 
 from PIL import Image, ImageDraw, ImageFont
 
-from display_codes import MAIN, NAMED_GLYPHS, PLACEHOLDER, STATUS
+from display_codes import NAMED_GLYPHS, PLACEHOLDER, STATUS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -462,24 +461,34 @@ def c_source(tables, how, drawn):
     return '\n'.join(lines)
 
 
-def sheet(path, tables, how, kept):
-    """Every named glyph, every accented letter, and every glyph that kept a blob, at each height and at 9
-    columns and 8, enlarged, with its code and kind (#57, #110)."""
-    (dot, per_row) = (5, 3)
-    accented = {code for (code, ch) in MAIN.items() if len(unicodedata.normalize('NFKD', ch)) > 1}
-    codes = sorted({*NAMED_GLYPHS, *accented, *kept})
-    (cell_w, cell_h) = (sum(2 * CELL_W * dot + 30 for _ in HEIGHTS), CELL_H * dot + 16)
+def sheet_codes(table19):
+    """The codes the sheet draws: every one with ink at 19 lines."""
+    return [code for (code, rows) in enumerate(table19) if any(rows)]
+
+
+def sheet_label(code, kind, drawn):
+    """A glyph's label on the sheet: its code and kind, and the heights it's drawn by hand at."""
+    heights = [str(height) for height in (14, 10) if code in drawn[height]]
+    return f'{code:02X} {kind}' + (f' drawn at {", ".join(heights)}' if heights else '')
+
+
+def sheet(path, tables, how, drawn):
+    """Every glyph with ink at each height, at 9 columns and 8, enlarged, with its code and kind; a hand-drawn
+    glyph's cells at the heights it's drawn at are outlined in red (#57, #110, #127)."""
+    (dot, per_row) = (4, 5)
+    codes = sheet_codes(tables[19])
+    (cell_w, cell_h) = (sum(2 * CELL_W * dot + 24 for _ in HEIGHTS), CELL_H * dot + 16)
     image = Image.new('RGB', (per_row * cell_w, -(-len(codes) // per_row) * cell_h), 'white')
     draw = ImageDraw.Draw(image)
     for (i, code) in enumerate(codes):
         (x0, y0) = ((i % per_row) * cell_w, (i // per_row) * cell_h)
-        draw.text((x0, y0), f'{code:02X} {how[code]}', fill='black')
+        draw.text((x0, y0), sheet_label(code, how[code], drawn), fill='black')
         dx = 0
         for height in HEIGHTS:
             nine = tables[height][code]
+            outline = 'red' if height in drawn and code in drawn[height] else (160, 160, 255)
             for (rows, width) in ((nine, CELL_W), (eight_columns(nine), 8)):
-                draw.rectangle([x0 + dx - 1, y0 + 11, x0 + dx + width * dot, y0 + 12 + height * dot],
-                               outline=(160, 160, 255))
+                draw.rectangle([x0 + dx - 1, y0 + 11, x0 + dx + width * dot, y0 + 12 + height * dot], outline=outline)
                 for y in range(height):
                     for x in range(width):
                         if rows[y] >> x & 1:
@@ -493,7 +502,8 @@ def sheet(path, tables, how, kept):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('release', help='3270_fonts_d916271.zip, the 3270font v3.0.1 release')
-    parser.add_argument('--sheet', help='also draw the named glyphs, and those that kept a blob, to this PNG')
+    parser.add_argument('--sheet', help='also draw every glyph with ink, at each height and both widths, the hand-drawn '
+                                        'ones marked, to this PNG')
     args = parser.parse_args()
     (pillow_font, cmap, temporary) = load(args.release)
     (nine, how, kept) = glyphs(pillow_font, cmap, temporary)
@@ -517,7 +527,7 @@ def main():
     print(f'kept a blob (pixels lit): {" ".join(f"{code:02x}:{n}" for (code, n) in kept.items()) or "none"}')
     print(f'drawn: 14 lines {codes(drawn[14])}, 10 lines {codes(drawn[10])}')
     if args.sheet:
-        sheet(args.sheet, tables, how, kept)
+        sheet(args.sheet, tables, how, drawn)
         print(f'sheet: {args.sheet}')
 
 
