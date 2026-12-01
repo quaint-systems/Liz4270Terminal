@@ -31,6 +31,8 @@ class Geometry(NamedTuple):
     top: int
     cursor_lines: tuple  # the underscore cursor's lines in a cell, and the horizontal ruler's: the last two, or
                          # the last one at 10 lines, where line 7 holds the letters' bottom row
+    underscore_line: int  # an EAB underscore's line in a cell, where the 3483-V draws it: the line above the
+                          # cursor's at 19 lines, the cursor's first at 14, the one under the letters at 10 (#127)
 
     @property
     def screen_end(self):
@@ -48,13 +50,8 @@ class Geometry(NamedTuple):
     def status_y(self):
         return self.gap_y + 5
 
-    @property
-    def underscore_line(self):
-        """An EAB underscore's line in a cell: the one above the cursor's."""
-        return self.cursor_lines[0] - 1
 
-
-MODELS = {2: Geometry(24, 19, 0, (17, 18)), 3: Geometry(32, 14, 13, (12, 13)), 4: Geometry(43, 10, 35, (9,))}
+MODELS = {2: Geometry(24, 19, 0, (17, 18), 16), 3: Geometry(32, 14, 13, (12, 13), 12), 4: Geometry(43, 10, 35, (9,), 8)}
 
 
 def geometry(model):

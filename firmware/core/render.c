@@ -51,7 +51,9 @@ static const uint16_t eab_colours[8] = {
 // Each model's layout (#110): the rows bottom-aligned above the rule's gap,
 // the status line a row tall at the bottom, and the cursor on a cell's last
 // two lines, or its last at 10 lines, where line 7 holds the letters' bottom
-// row, with an EAB underscore on the line above it.
+// row. An EAB underscore is where the 3483-V draws it (#127): on the line
+// above the cursor at 19 lines, on the cursor's first at 14, and on the line
+// under the letters at 10.
 const render_geometry_t render_model_2 = {
     .rows = 24u, .cell_h = 19u, .top = 0u, .gap_y = 456u, .rule_y = 457u, .status_y = 461u, .screen_end = 2000u,
     .underscore_line = 16u, .cursor_first = 17u,
@@ -59,7 +61,7 @@ const render_geometry_t render_model_2 = {
 };
 const render_geometry_t render_model_3 = {
     .rows = 32u, .cell_h = 14u, .top = 13u, .gap_y = 461u, .rule_y = 462u, .status_y = 466u, .screen_end = 2640u,
-    .underscore_line = 11u, .cursor_first = 12u,
+    .underscore_line = 12u, .cursor_first = 12u,
     .nine = &font_3270_9x14[0][0], .eight = &font_3270_8x14[0][0], .ink = font_3270_ink14,
 };
 const render_geometry_t render_model_4 = {

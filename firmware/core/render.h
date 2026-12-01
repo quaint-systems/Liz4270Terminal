@@ -45,7 +45,7 @@ typedef struct {
     uint16_t rule_y;          // gap_y + 1: the rule, RENDER_RULE_H lines
     uint16_t status_y;        // gap_y + 5: the status line, cell_h lines to 479
     uint16_t screen_end;      // RENDER_SCREEN_START + rows * RENDER_COLS
-    uint8_t underscore_line;  // an EAB underscore's line in a cell: the one above the cursor's
+    uint8_t underscore_line;  // an EAB underscore's line in a cell, where the 3483-V draws it (#127)
     uint8_t cursor_first;     // the underscore cursor's first line; it runs to the cell's last
     const uint16_t *nine;     // the font at cell_h lines, 9 dots: glyph g's line n is nine[g * cell_h + n]
     const uint8_t *eight;     // and 8 dots
@@ -93,7 +93,7 @@ const render_geometry_t *render_geometry(uint8_t model);
 // "Display codes and attributes"). Reverse inverts the cell's lines and
 // underscore lights the layout's EAB underscore line (Model 2's is
 // RENDER_UNDERSCORE_LINE), in the cell's colour; the cursor's underscore is
-// below it (#110). Blink blanks the glyph for the last
+// below it (#110), or at 14 lines starts on it (#127). Blink blanks the glyph for the last
 // RENDER_BLINK_FRAMES of every RENDER_FRAME_CYCLE frames: 16 out of 64, inside
 // one of a blinking cursor's out phases. So a caller's frame count may wrap
 // only at a multiple of RENDER_FRAME_CYCLE.
