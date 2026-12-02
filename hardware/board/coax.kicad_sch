@@ -9411,7 +9411,7 @@
 		)
 		(uuid "4abe3f24-29c8-5825-8f29-6e0dbf27db94")
 	)
-	(text "ESD on the windings, not fitted on rev A (bring-up step 7 decides)"
+	(text "ESD on the windings, optional, not fitted on rev A"
 		(exclude_from_sim no)
 		(at 109.22 162.56 0)
 		(effects
@@ -9421,7 +9421,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "13a5ab9b-b5e0-51f4-8b51-85d49d036f0c")
+		(uuid "52635c43-6ed0-55f5-ac6a-dc0fea77553c")
 	)
 	(embedded_fonts no)
 )
