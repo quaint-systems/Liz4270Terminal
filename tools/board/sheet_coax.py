@@ -92,5 +92,5 @@ def build(project):
     g.add(P.C100N, 'C24', {'1': '+3V3', '2': 'GND'})
     g.add(P.C10N, 'C25', {'1': '+3V3', '2': 'GND'})
 
-    g = s.group('ESD on the windings, not fitted on rev A (bring-up step 7 decides)')
+    g = s.group('ESD on the windings, optional, not fitted on rev A')
     g.add(P.SRV05_4, 'U5', {'1': 'TX_P', '3': 'TX_N', '4': 'RX_P', '6': 'RX_N', '2': 'GND', '5': '+3V3'}, dnp=True)

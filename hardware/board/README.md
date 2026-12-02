@@ -78,9 +78,9 @@ The other generators, each with `--check` where it writes committed files:
 
 ## Not fitted on revision A
 
-R3 (QSPI_SS pull-up, only for another flash), U5 and C26 (coax ESD, bring-up step 7 decides), C61 (100 n on RUN, for a
-board that resets by itself), J2 (bench header). None of them is on JLC's order, and neither is T1, fitted by hand
-on spin 1 (`jlc/README.md`).
+R3 (QSPI_SS pull-up, only for another flash), U5 and C26 (optional coax ESD protection; the pads are there to add it
+later), C61 (100 n on RUN, for a board that resets by itself), J2 (bench header). None of them is on JLC's order, and
+neither is T1, fitted by hand on spin 1 (`jlc/README.md`).
 
 ## Bring-up notes
 
